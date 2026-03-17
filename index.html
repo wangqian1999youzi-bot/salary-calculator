@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>日本税后工资计算器</title>
+
+<style>
+body {
+    font-family: -apple-system;
+    margin: 0;
+    background: linear-gradient(135deg, #ffeef2, #fdf6f9);
+    overflow-x: hidden;
+}
+
+.sakura {
+    position: fixed;
+    top: -50px;
+    animation: fall linear infinite;
+    opacity: 0.12;
+    pointer-events: none;
+    z-index: 0;
+}
+@keyframes fall {
+    to { transform: translateY(110vh) rotate(360deg); }
+}
+
+.container {
+    position: relative;
+    z-index: 2;
+    max-width: 420px;
+    margin: 60px auto;
+    background: rgba(255,255,255,0.95);
+    padding: 24px;
+    border-radius: 20px;
+    box-shadow: 0 20px 40px rgba(255,111,145,0.12);
+}
+
+.top-bar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+}
+
+.tab-group{
+    display:flex;
+    background:#ffe4ec;
+    border-radius:999px;
+    padding:4px;
+}
+
+.tab{
+    border:none;
+    padding:8px 16px;
+    border-radius:999px;
+    background:transparent;
+    cursor:pointer;
+}
+
+.tab.active{
+    background:linear-gradient(135deg,#ff6f91,#ff9671);
+    color:#fff;
+    box-shadow:0 4px 10px rgba(255,111,145,0.25);
+}
+
+.lang-group{
+    display:flex;
+    gap:6px;
+}
+
+.lang{
+    border:none;
+    padding:4px 8px;
+    border-radius:6px;
+    background:#f3f3f3;
+    font-size:12px;
+    cursor:pointer;
+}
+
+.lang.active{
+    background:#ffdce5;
+    color:#ff4d6d;
+}
+
+input, select {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+    border-radius: 10px;
+    border: 1px solid #eee;
+}
+
+button.main {
+    width: 100%;
+    padding: 14px;
+    margin-top: 18px;
+    background: linear-gradient(135deg, #ff6f91, #ff9671);
+    color: white;
+    border: none;
+    border-radius: 12px;
+}
+
+.result {
+    margin-top: 20px;
+    padding: 16px;
+    background: #fff0f4;
+    border-radius: 12px;
+    display: none;
+}
+
+.big {
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.hidden { display: none; }
+</style>
+</head>
+
+<body>
+
+<script>
+let currentLang="zh";
+let lastResult=null;
+let lastUnemp=null;
+
+/* 樱花背景 */
+for(let i=0;i<20;i++){
+    let s=document.createElement("div");
+    s.className="sakura";
+    s.innerHTML="🌸";
+    s.style.left=Math.random()*100+"vw";
+    s.style.animationDuration=(6+Math.random()*6)+"s";
+    document.body.appendChild(s);
+}
+</script>
+
+<div class="container">
+
+<div class="top-bar">
+
+<div class="tab-group">
+<button class="tab active" onclick="showPage('salary');setActiveTab(this)" id="btn_salary">工资</button>
+<button class="tab" onclick="showPage('unemp');setActiveTab(this)" id="btn_unemp">失业金</button>
+</div>
+
+<div class="lang-group">
+<button class="lang active" onclick="setLang('zh');setActiveLang(this)" id="lang_zh">中</button>
+<button class="lang" onclick="setLang('jp');setActiveLang(this)" id="lang_jp">日</button>
+</div>
+
+</div>
+
+<!-- 工资模块 -->
+<div id="page_salary">
+<h2 id="title">🌸 日本税后工资计算器 🍣</h2>
+
+<input id="salary" type="number" placeholder="月工资（日元）">
+<input id="commute" type="number" placeholder="通勤费用（日元）">
+
+<select id="reimburseType" onchange="toggleReimburse()">
+<option value="full" id="opt_full">通勤全额报销</option>
+<option value="none" id="opt_none">不报销</option>
+<option value="partial" id="opt_partial">部分报销</option>
+</select>
+
+<input id="reimburseAmount" type="number" placeholder="报销金额（日元）" style="display:none;">
+
+<select id="pension">
+<option value="kosei" id="opt_kosei">厚生年金（公司员工）</option>
+<option value="kokumin" id="opt_kokumin">国民年金</option>
+</select>
+
+<select id="resident">
+<option value="no" id="opt_no">第一年（无住民税）</option>
+<option value="yes" id="opt_yes">第二年之后（住民税）</option>
+</select>
+
+<button class="main" onclick="calculate()" id="btn_calc">开始计算</button>
+
+<div class="result" id="result">
+<div class="big" id="finalResult"></div>
+<div id="detail"></div>
+</div>
+</div>
+
+<!-- 失业金模块 -->
+<div id="page_unemp" class="hidden">
+<h2 id="title2">💼 日本失业金计算器</h2>
+
+<input id="avgSalary" type="number" placeholder="离职前月工资（税前）">
+<input id="workYears" type="number" placeholder="工作年限（年）">
+
+<select id="reason">
+<option value="self">自愿离职</option>
+<option value="company">公司辞退</option>
+</select>
+
+<select id="age">
+<option value="young">30岁以下</option>
+<option value="mid">30-44岁</option>
+<option value="old">45岁以上</option>
+</select>
+
+<button class="main" onclick="calcUnemp()" id="btn_calc2">计算</button>
+
+<div class="result" id="result2">
+<div class="big" id="final2"></div>
+</div>
+</div>
+
+</div>
+
+<script>
+function setActiveTab(el){
+document.querySelectorAll(".tab").forEach(b=>b.classList.remove("active"));
+el.classList.add("active");
+}
+
+function setActiveLang(el){
+document.querySelectorAll(".lang").forEach(b=>b.classList.remove("active"));
+el.classList.add("active");
+}
+
+function showPage(p){
+page_salary.classList.toggle("hidden",p!=="salary");
+page_unemp.classList.toggle("hidden",p!=="unemp");
+}
+
+function toggleReimburse(){
+reimburseAmount.style.display=(reimburseType.value==="partial"?"block":"none");
+}
+
+/* 工资计算 */
+function calculate(){
+let s=Number(salary.value);
+let c=Number(commute.value)||0;
+let type=reimburseType.value;
+let r=Number(reimburseAmount.value)||0;
+let p=pension.value;
+let res=resident.value;
+
+let commuteCost=0;
+if(type==="none") commuteCost=c;
+if(type==="partial") commuteCost=c-r;
+
+let tax=s*0.015;
+let social=(p==="kosei"?s*0.07:17000);
+let residentTax=(res==="yes"?s*0.05:0);
+
+let finalSalary=s-tax-social-residentTax-commuteCost;
+
+lastResult={finalSalary,tax,social,residentTax,commuteCost};
+renderSalary();
+}
+
+function renderSalary(){
+if(!lastResult) return;
+
+result.style.display="block";
+let d=lastResult;
+
+if(currentLang==="jp"){
+finalResult.innerHTML="💰 手取り："+Math.floor(d.finalSalary)+" 円";
+detail.innerHTML=
+"所得税："+Math.floor(d.tax)+"<br>"+
+"社会保険："+Math.floor(d.social)+"<br>"+
+"住民税："+Math.floor(d.residentTax)+"<br>"+
+"通勤自己負担："+Math.floor(d.commuteCost);
+}else{
+finalResult.innerHTML="💰 到手工资："+Math.floor(d.finalSalary)+" 日元";
+detail.innerHTML=
+"所得税："+Math.floor(d.tax)+"<br>"+
+"社会保险："+Math.floor(d.social)+"<br>"+
+"住民税："+Math.floor(d.residentTax)+"<br>"+
+"通勤自付："+Math.floor(d.commuteCost);
+}
+}
+
+/* 失业金计算 */
+function calcUnemp(){
+let s = Number(avgSalary.value);
+let y = Number(workYears.value);
+let reason = document.getElementById("reason").value;
+let age = document.getElementById("age").value;
+
+/* 日额 */
+let daily = s/30;
+
+/* 给付率 */
+let rate = 0.6;
+if(age==="young") rate = 0.5;
+if(age==="mid") rate = 0.6;
+if(age==="old") rate = 0.7;
+
+let dailyPay = daily * rate;
+
+/* 给付天数 */
+let days = 90;
+if(reason==="self"){
+    if(y>=5) days=120;
+}else{
+    if(y<1) days=90;
+    else if(y<5) days=120;
+    else if(y<10) days=180;
+    else days=240;
+}
+
+/* 等待期 */
+let waitText="";
+if(reason==="self"){
+    waitText = currentLang==="jp" ? "（約3ヶ月待機）" : "（约3个月后开始领取）";
+}
+
+/* 总金额 */
+let total = dailyPay * days;
+lastUnemp = { total, dailyPay, days, waitText };
+
+renderUnemp();
+}
+
+function renderUnemp(){
+if(!lastUnemp) return;
+
+result2.style.display="block";
+let d = lastUnemp;
+
+if(currentLang==="jp"){
+final2.innerHTML =
+"💰 約 "+Math.floor(d.total)+" 円<br>"+
+"日額："+Math.floor(d.dailyPay)+" 円 × "+d.days+"日 "+d.waitText;
+}else{
+final2.innerHTML =
+"💰 约 "+Math.floor(d.total)+" 日元<br>"+
+"日额："+Math.floor(d.dailyPay)+" × "+d.days+"天 "+d.waitText;
+}
+}
+
+/* 语言切换 */
+function setLang(lang){
+currentLang=lang;
+
+if(lang==="jp"){
+title.innerText="🌸 日本手取り計算機 🍣";
+title2.innerText="💼 失業保険計算機";
+
+salary.placeholder="月給（円）";
+commute.placeholder="通勤費（円）";
+reimburseAmount.placeholder="支給額（円）";
+avgSalary.placeholder="離職前の月給（税引前）";
+workYears.placeholder="勤務年数";
+
+opt_full.innerText="全額支給";
+opt_none.innerText="支給なし";
+opt_partial.innerText="一部支給";
+
+opt_kosei.innerText="厚生年金（会社員）";
+opt_kokumin.innerText="国民年金";
+
+opt_no.innerText="1年目（住民税なし）";
+opt_yes.innerText="2年目以降（住民税あり）";
+
+btn_calc.innerText="計算する";
+btn_calc2.innerText="計算する";
+btn_salary.innerText="給与";
+btn_unemp.innerText="失業保険";
+
+// 失业金选项
+document.getElementById("reason").options[0].text = "自己都合退職";
+document.getElementById("reason").options[1].text = "会社都合退職";
+
+document.getElementById("age").options[0].text = "30歳未満";
+document.getElementById("age").options[1].text = "30～44歳";
+document.getElementById("age").options[2].text = "45歳以上";
+
+}else{
+title.innerText="🌸 日本税后工资计算器 🍣";
+title2.innerText="💼 日本失业金计算器";
+
+salary.placeholder="月工资（日元）";
+commute.placeholder="通勤费用（日元）";
+reimburseAmount.placeholder="报销金额（日元）";
+avgSalary.placeholder="离职前月工资（税前）";
+workYears.placeholder="工作年限";
+
+opt_full.innerText="通勤全额报销";
+opt_none.innerText="不报销";
+opt_partial.innerText="部分报销";
+
+opt_kosei.innerText="厚生年金（公司员工）";
+opt_kokumin.innerText="国民年金";
+
+opt_no.innerText="第一年（无住民税）";
+opt_yes.innerText="第二年之后（住民税）";
+
+btn_calc.innerText="开始计算";
+btn_calc2.innerText="计算";
+btn_salary.innerText="工资";
+btn_unemp.innerText="失业金";
+
+// 失业金选项
+document.getElementById("reason").options[0].text = "自愿离职";
+document.getElementById("reason").options[1].text = "公司辞退";
+
+document.getElementById("age").options[0].text = "30岁以下";
+document.getElementById("age").options[1].text = "30-44岁";
+document.getElementById("age").options[2].text = "45岁以上";
+}
+
+renderSalary();
+renderUnemp();
+}
+</script>
+
+</body>
+</html>
